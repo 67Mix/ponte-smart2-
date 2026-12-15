@@ -2,7 +2,6 @@
 package com.mix67.pontesmart2;
 
 import android.graphics.Bitmap;
-import android.graphics.BitmapFactory;
 import android.graphics.Color;
 import android.net.wifi.WifiManager;
 import android.os.Bundle;
@@ -15,8 +14,10 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 import androidx.appcompat.app.AppCompatActivity;
 import br.com.uol.pagseguro.plugpagservice.wrapper.PlugPag;
+import br.com.uol.pagseguro.plugpagservice.wrapper.PlugPagActivationData;
 import br.com.uol.pagseguro.plugpagservice.wrapper.PlugPagEventData;
 import br.com.uol.pagseguro.plugpagservice.wrapper.PlugPagEventListener;
+import br.com.uol.pagseguro.plugpagservice.wrapper.PlugPagInitializationResult;
 import br.com.uol.pagseguro.plugpagservice.wrapper.PlugPagPaymentData;
 import br.com.uol.pagseguro.plugpagservice.wrapper.PlugPagTransactionResult;
 import fi.iki.elonen.NanoHTTPD;
@@ -30,7 +31,6 @@ public class MainActivity extends AppCompatActivity {
   private TextView tvStatus;
   private TextView tvInfo;
   private ImageView ivQr;
-  private String baseInfo;
 
   @Override
   protected void onCreate(Bundle s) {
@@ -45,19 +45,18 @@ public class MainActivity extends AppCompatActivity {
 
     WifiManager wm = (WifiManager) getApplicationContext().getSystemService(WIFI_SERVICE);
     String ip = Formatter.formatIpAddress(wm.getConnectionInfo().getIpAddress());
-    baseInfo = "PONTE 67MIX ATIVA  •  http://" + ip + ":8766";
 
     tvInfo = new TextView(this);
-    tvInfo.setText(baseInfo);
+    tvInfo.setText("PONTE 67MIX ATIVA  •  http://" + ip + ":8766");
     tvInfo.setTextColor(Color.parseColor("#4ADE80"));
     tvInfo.setTextSize(14);
     tvInfo.setGravity(Gravity.CENTER);
     root.addView(tvInfo);
 
     tvStatus = new TextView(this);
-    tvStatus.setText("\nAGUARDANDO VENDA NO CAIXA...");
+    tvStatus.setText("\nINICIALIZANDO LEITOR PAGBANK...");
     tvStatus.setTextColor(Color.WHITE);
-    tvStatus.setTextSize(24);
+    tvStatus.setTextSize(22);
     tvStatus.setGravity(Gravity.CENTER);
     tvStatus.setPadding(16, 40, 16, 30);
     root.addView(tvStatus);
@@ -87,6 +86,21 @@ public class MainActivity extends AppCompatActivity {
         });
       }
     });
+
+    new Thread(() -> {
+      try {
+        PlugPagInitializationResult initRes = plugPag.initializeAndActivatePinpad(
+            new PlugPagActivationData("749879")
+        );
+        if (initRes.getResult() == PlugPag.RET_OK) {
+          mostrarTela("\nAGUARDANDO VENDA NO CAIXA...", null);
+        } else {
+          mostrarTela("\nAVISO ATIVAÇÃO: " + initRes.getMessage() + "\n\nAGUARDANDO VENDA NO CAIXA...", null);
+        }
+      } catch (Exception e) {
+        mostrarTela("\nAGUARDANDO VENDA NO CAIXA...", null);
+      }
+    }).start();
 
     try {
       server = new BridgeServer();
@@ -163,7 +177,7 @@ public class MainActivity extends AppCompatActivity {
           PlugPagTransactionResult res = plugPag.doPayment(data);
 
           if (res.getResult() == PlugPag.RET_OK) {
-            mostrarTela("PAGAMENTO APROVADO!\n" + valorStr, null);
+            mostrarTela("PAGAMENTO APROVADO!\n" + valorStr + "\n\nAGUARDANDO PRÓXIMA VENDA...", null);
             return cors(newFixedLengthResponse(Response.Status.OK, "application/json", "{\"status\":\"PAID\",\"success\":true}"));
           } else {
             mostrarTela("NÃO CONCLUÍDO:\n" + res.getMessage() + "\n\nAGUARDANDO VENDA...", null);
