@@ -27,7 +27,7 @@ public class MainActivity extends AppCompatActivity {
     tv.setPadding(40, 60, 40, 40);
     WifiManager wm = (WifiManager) getApplicationContext().getSystemService(WIFI_SERVICE);
     String ip = Formatter.formatIpAddress(wm.getConnectionInfo().getIpAddress());
-    tv.setText("PONTE 67MIX ATIVA!\n\nDigite no 67Mix:\nhttp://" + ip + ":8765\n\nDeixe esta tela aberta.");
+    tv.setText("PONTE 67MIX ATIVA!\n\nDigite no 67Mix:\nhttp://" + ip + ":8766\n\nDeixe esta tela aberta.");
     setContentView(tv);
     plugPag = new PlugPag(getApplicationContext());
     try {
@@ -46,7 +46,7 @@ public class MainActivity extends AppCompatActivity {
 
   class BridgeServer extends NanoHTTPD {
     BridgeServer() {
-      super(8765);
+      super(8766);
     }
 
     private Response cors(Response r) {
