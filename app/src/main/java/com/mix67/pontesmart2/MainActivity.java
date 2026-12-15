@@ -93,9 +93,9 @@ public class MainActivity extends AppCompatActivity {
             new PlugPagActivationData("749879")
         );
         if (initRes.getResult() == PlugPag.RET_OK) {
-          mostrarTela("\nAGUARDANDO VENDA NO CAIXA...", null);
+          mostrarTela("\nLEITOR PRONTO!\nAGUARDANDO VENDA NO CAIXA...", null);
         } else {
-          mostrarTela("\nAVISO ATIVAÇÃO: " + initRes.getMessage() + "\n\nAGUARDANDO VENDA NO CAIXA...", null);
+          mostrarTela("\nAVISO: " + initRes.getErrorMessage() + "\n\nAGUARDANDO VENDA...", null);
         }
       } catch (Exception e) {
         mostrarTela("\nAGUARDANDO VENDA NO CAIXA...", null);
