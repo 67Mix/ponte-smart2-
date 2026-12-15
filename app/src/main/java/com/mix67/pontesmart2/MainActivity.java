@@ -1,13 +1,22 @@
 
 package com.mix67.pontesmart2;
 
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
+import android.graphics.Color;
 import android.net.wifi.WifiManager;
 import android.os.Bundle;
 import android.text.format.Formatter;
+import android.view.Gravity;
+import android.view.View;
 import android.view.WindowManager;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
 import android.widget.TextView;
 import androidx.appcompat.app.AppCompatActivity;
 import br.com.uol.pagseguro.plugpagservice.wrapper.PlugPag;
+import br.com.uol.pagseguro.plugpagservice.wrapper.PlugPagEventData;
+import br.com.uol.pagseguro.plugpagservice.wrapper.PlugPagEventListener;
 import br.com.uol.pagseguro.plugpagservice.wrapper.PlugPagPaymentData;
 import br.com.uol.pagseguro.plugpagservice.wrapper.PlugPagTransactionResult;
 import fi.iki.elonen.NanoHTTPD;
@@ -18,30 +27,85 @@ import java.util.Map;
 public class MainActivity extends AppCompatActivity {
   private PlugPag plugPag;
   private BridgeServer server;
-  private TextView tv;
+  private TextView tvStatus;
+  private TextView tvInfo;
+  private ImageView ivQr;
+  private String baseInfo;
 
   @Override
   protected void onCreate(Bundle s) {
     super.onCreate(s);
     getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-    tv = new TextView(this);
-    tv.setTextSize(18);
-    tv.setPadding(36, 50, 36, 36);
+
+    LinearLayout root = new LinearLayout(this);
+    root.setOrientation(LinearLayout.VERTICAL);
+    root.setGravity(Gravity.CENTER_HORIZONTAL);
+    root.setBackgroundColor(Color.parseColor("#0F172A"));
+    root.setPadding(32, 48, 32, 32);
+
     WifiManager wm = (WifiManager) getApplicationContext().getSystemService(WIFI_SERVICE);
     String ip = Formatter.formatIpAddress(wm.getConnectionInfo().getIpAddress());
-    tv.setText("PONTE 67MIX ATIVA!\n\nDigite no 67Mix:\nhttp://" + ip + ":8766\n\nAguardando venda...");
-    setContentView(tv);
+    baseInfo = "PONTE 67MIX ATIVA  •  http://" + ip + ":8766";
+
+    tvInfo = new TextView(this);
+    tvInfo.setText(baseInfo);
+    tvInfo.setTextColor(Color.parseColor("#4ADE80"));
+    tvInfo.setTextSize(14);
+    tvInfo.setGravity(Gravity.CENTER);
+    root.addView(tvInfo);
+
+    tvStatus = new TextView(this);
+    tvStatus.setText("\nAGUARDANDO VENDA NO CAIXA...");
+    tvStatus.setTextColor(Color.WHITE);
+    tvStatus.setTextSize(24);
+    tvStatus.setGravity(Gravity.CENTER);
+    tvStatus.setPadding(16, 40, 16, 30);
+    root.addView(tvStatus);
+
+    ivQr = new ImageView(this);
+    ivQr.setLayoutParams(new LinearLayout.LayoutParams(420, 420));
+    ivQr.setVisibility(View.GONE);
+    root.addView(ivQr);
+
+    setContentView(root);
+
     plugPag = new PlugPag(getApplicationContext());
+    plugPag.setEventListener(new PlugPagEventListener() {
+      @Override
+      public void onEvent(PlugPagEventData data) {
+        runOnUiThread(() -> {
+          if (data.getCustomMessage() != null && !data.getCustomMessage().isEmpty()) {
+            tvStatus.setText(data.getCustomMessage());
+          }
+          if (data.getEventCode() == PlugPagEventData.EVENT_CODE_DIGIT_PASSWORD) {
+            tvStatus.setText("DIGITE SUA SENHA\nE APERTE O BOTÃO VERDE");
+          } else if (data.getEventCode() == PlugPagEventData.EVENT_CODE_WAITING_CARD) {
+            tvStatus.setText("APROXIME OU INSIRA\nO CARTÃO NA MAQUININHA");
+          } else if (data.getEventCode() == PlugPagEventData.EVENT_CODE_WAITING_REMOVE_CARD) {
+            tvStatus.setText("RETIRE O CARTÃO");
+          }
+        });
+      }
+    });
+
     try {
       server = new BridgeServer();
       server.start();
     } catch (Exception e) {
-      tv.append("\nErro servidor: " + e.getMessage());
+      tvStatus.setText("Erro servidor: " + e.getMessage());
     }
   }
 
-  private void logTela(String msg) {
-    runOnUiThread(() -> tv.append("\n" + msg));
+  private void mostrarTela(String texto, Bitmap qr) {
+    runOnUiThread(() -> {
+      tvStatus.setText(texto);
+      if (qr != null) {
+        ivQr.setImageBitmap(qr);
+        ivQr.setVisibility(View.VISIBLE);
+      } else {
+        ivQr.setVisibility(View.GONE);
+      }
+    });
   }
 
   @Override
@@ -75,32 +139,38 @@ public class MainActivity extends AppCompatActivity {
         try {
           Map<String, String> files = new HashMap<>();
           session.parseBody(files);
-          String body = files.get("postData");
-          JSONObject json = new JSONObject(body);
+          JSONObject json = new JSONObject(files.get("postData"));
           int amount = json.getInt("amount");
           String m = json.optString("method", "CREDITO").toUpperCase();
           String ref = json.optString("reference", "67MIX").replaceAll("[^a-zA-Z0-9]", "");
           if (ref.length() > 10) ref = ref.substring(0, 10);
 
-          logTela("Recebido: " + m + " R$ " + (amount / 100.0));
-
+          String valorStr = String.format("R$ %.2f", amount / 100.0).replace('.', ',');
           int type = PlugPag.TYPE_CREDITO;
-          if (m.contains("PIX")) type = PlugPag.TYPE_PIX;
-          else if (m.contains("DEB")) type = PlugPag.TYPE_DEBITO;
+          if (m.contains("PIX")) {
+            type = PlugPag.TYPE_PIX;
+            mostrarTela("GERANDO PIX...\n" + valorStr, null);
+          } else if (m.contains("DEB")) {
+            type = PlugPag.TYPE_DEBITO;
+            mostrarTela("DÉBITO  •  " + valorStr + "\n\nAPROXIME OU INSIRA O CARTÃO", null);
+          } else {
+            mostrarTela("CRÉDITO  •  " + valorStr + "\n\nAPROXIME OU INSIRA O CARTÃO", null);
+          }
 
           PlugPagPaymentData data = new PlugPagPaymentData(
               type, amount, PlugPag.INSTALLMENT_TYPE_A_VISTA, 1, ref, true, false, false
           );
           PlugPagTransactionResult res = plugPag.doPayment(data);
-          logTela("Retorno PagBank: " + res.getResult() + " - " + res.getMessage());
 
           if (res.getResult() == PlugPag.RET_OK) {
+            mostrarTela("PAGAMENTO APROVADO!\n" + valorStr, null);
             return cors(newFixedLengthResponse(Response.Status.OK, "application/json", "{\"status\":\"PAID\",\"success\":true}"));
           } else {
+            mostrarTela("NÃO CONCLUÍDO:\n" + res.getMessage() + "\n\nAGUARDANDO VENDA...", null);
             return cors(newFixedLengthResponse(Response.Status.OK, "application/json", "{\"status\":\"ERROR\",\"message\":\"" + res.getMessage() + "\"}"));
           }
         } catch (Exception e) {
-          logTela("Falha: " + e.getMessage());
+          mostrarTela("FALHA: " + e.getMessage(), null);
           return cors(newFixedLengthResponse(Response.Status.OK, "application/json", "{\"status\":\"ERROR\",\"message\":\"" + e.getMessage() + "\"}"));
         }
       }
