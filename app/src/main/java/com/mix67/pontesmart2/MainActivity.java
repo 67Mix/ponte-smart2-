@@ -3,12 +3,15 @@ package com.mix67.pontesmart2;
 
 import android.graphics.Bitmap;
 import android.graphics.Color;
+import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
 import android.net.wifi.WifiManager;
 import android.os.Bundle;
 import android.text.format.Formatter;
 import android.view.Gravity;
 import android.view.View;
 import android.view.WindowManager;
+import android.widget.Button;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
@@ -32,6 +35,16 @@ public class MainActivity extends AppCompatActivity {
   private TextView tvInfo;
   private ImageView ivQr;
 
+  private GradientDrawable criarCard(String corFundo, String corBorda, int raio) {
+    GradientDrawable gd = new GradientDrawable();
+    gd.setColor(Color.parseColor(corFundo));
+    gd.setCornerRadius(raio);
+    if (corBorda != null) {
+      gd.setStroke(3, Color.parseColor(corBorda));
+    }
+    return gd;
+  }
+
   @Override
   protected void onCreate(Bundle s) {
     super.onCreate(s);
@@ -40,31 +53,98 @@ public class MainActivity extends AppCompatActivity {
     LinearLayout root = new LinearLayout(this);
     root.setOrientation(LinearLayout.VERTICAL);
     root.setGravity(Gravity.CENTER_HORIZONTAL);
-    root.setBackgroundColor(Color.parseColor("#0F172A"));
-    root.setPadding(32, 48, 32, 32);
+    root.setBackgroundColor(Color.parseColor("#090D16"));
+    root.setPadding(28, 32, 28, 28);
+
+    ImageView ivLogo = new ImageView(this);
+    ivLogo.setImageResource(R.drawable.logo_67mix);
+    ivLogo.setScaleType(ImageView.ScaleType.FIT_CENTER);
+    LinearLayout.LayoutParams lpLogo = new LinearLayout.LayoutParams(
+        LinearLayout.LayoutParams.MATCH_PARENT, 150);
+    lpLogo.setMargins(0, 0, 0, 12);
+    ivLogo.setLayoutParams(lpLogo);
+    root.addView(ivLogo);
+
+    View linhaLunar = new View(this);
+    linhaLunar.setBackgroundColor(Color.parseColor("#4ADE80"));
+    LinearLayout.LayoutParams lpLinha = new LinearLayout.LayoutParams(
+        LinearLayout.LayoutParams.MATCH_PARENT, 4);
+    lpLinha.setMargins(16, 0, 16, 16);
+    linhaLunar.setLayoutParams(lpLinha);
+    root.addView(linhaLunar);
 
     WifiManager wm = (WifiManager) getApplicationContext().getSystemService(WIFI_SERVICE);
     String ip = Formatter.formatIpAddress(wm.getConnectionInfo().getIpAddress());
 
     tvInfo = new TextView(this);
-    tvInfo.setText("PONTE 67MIX ATIVA  •  http://" + ip + ":8766");
+    tvInfo.setText("PONTE ATIVA  •  http://" + ip + ":8766");
     tvInfo.setTextColor(Color.parseColor("#4ADE80"));
-    tvInfo.setTextSize(14);
+    tvInfo.setTextSize(13);
+    tvInfo.setTypeface(null, Typeface.BOLD);
     tvInfo.setGravity(Gravity.CENTER);
     root.addView(tvInfo);
 
+    LinearLayout cardStatus = new LinearLayout(this);
+    cardStatus.setOrientation(LinearLayout.VERTICAL);
+    cardStatus.setGravity(Gravity.CENTER);
+    cardStatus.setBackground(criarCard("#111827", "#4ADE80", 24));
+    cardStatus.setPadding(24, 36, 24, 36);
+    LinearLayout.LayoutParams lpCard = new LinearLayout.LayoutParams(
+        LinearLayout.LayoutParams.MATCH_PARENT, 0, 1.0f);
+    lpCard.setMargins(0, 20, 0, 20);
+    cardStatus.setLayoutParams(lpCard);
+
     tvStatus = new TextView(this);
-    tvStatus.setText("\nINICIALIZANDO LEITOR PAGBANK...");
+    tvStatus.setText("INICIALIZANDO LEITOR...");
     tvStatus.setTextColor(Color.WHITE);
     tvStatus.setTextSize(22);
+    tvStatus.setTypeface(null, Typeface.BOLD);
     tvStatus.setGravity(Gravity.CENTER);
-    tvStatus.setPadding(16, 40, 16, 30);
-    root.addView(tvStatus);
+    cardStatus.addView(tvStatus);
 
     ivQr = new ImageView(this);
-    ivQr.setLayoutParams(new LinearLayout.LayoutParams(420, 420));
+    LinearLayout.LayoutParams lpQr = new LinearLayout.LayoutParams(320, 320);
+    lpQr.setMargins(0, 16, 0, 0);
+    ivQr.setLayoutParams(lpQr);
     ivQr.setVisibility(View.GONE);
-    root.addView(ivQr);
+    cardStatus.addView(ivQr);
+
+    root.addView(cardStatus);
+
+    Button btnCancelar = new Button(this);
+    btnCancelar.setText("✖   CANCELAR COBRANÇA");
+    btnCancelar.setTextColor(Color.WHITE);
+    btnCancelar.setTypeface(null, Typeface.BOLD);
+    btnCancelar.setBackground(criarCard("#DC2626", "#F87171", 18));
+    btnCancelar.setTextSize(16);
+    btnCancelar.setPadding(20, 22, 20, 22);
+    LinearLayout.LayoutParams lpBtn1 = new LinearLayout.LayoutParams(
+        LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+    lpBtn1.setMargins(0, 0, 0, 14);
+    btnCancelar.setLayoutParams(lpBtn1);
+    btnCancelar.setOnClickListener(v -> {
+      mostrarTela("CANCELANDO OPERAÇÃO...", null);
+      new Thread(() -> {
+        try { plugPag.abort(); } catch (Exception ignored) {}
+        mostrarTela("OPERAÇÃO CANCELADA\n\nAGUARDANDO VENDA NO CAIXA...", null);
+      }).start();
+    });
+    root.addView(btnCancelar);
+
+    Button btnReiniciar = new Button(this);
+    btnReiniciar.setText("↻   DESTRAVAR / LIMPAR TELA");
+    btnReiniciar.setTextColor(Color.parseColor("#E2E8F0"));
+    btnReiniciar.setTypeface(null, Typeface.BOLD);
+    btnReiniciar.setBackground(criarCard("#1E293B", "#38BDF8", 18));
+    btnReiniciar.setTextSize(15);
+    btnReiniciar.setPadding(20, 18, 20, 18);
+    btnReiniciar.setLayoutParams(new LinearLayout.LayoutParams(
+        LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+    btnReiniciar.setOnClickListener(v -> {
+      mostrarTela("DESTRAVANDO LEITOR...", null);
+      iniciarLeitor();
+    });
+    root.addView(btnReiniciar);
 
     setContentView(root);
 
@@ -87,20 +167,7 @@ public class MainActivity extends AppCompatActivity {
       }
     });
 
-    new Thread(() -> {
-      try {
-        PlugPagInitializationResult initRes = plugPag.initializeAndActivatePinpad(
-            new PlugPagActivationData("749879")
-        );
-        if (initRes.getResult() == PlugPag.RET_OK) {
-          mostrarTela("\nLEITOR PRONTO!\nAGUARDANDO VENDA NO CAIXA...", null);
-        } else {
-          mostrarTela("\nAVISO: " + initRes.getErrorMessage() + "\n\nAGUARDANDO VENDA...", null);
-        }
-      } catch (Exception e) {
-        mostrarTela("\nAGUARDANDO VENDA NO CAIXA...", null);
-      }
-    }).start();
+    iniciarLeitor();
 
     try {
       server = new BridgeServer();
@@ -108,6 +175,24 @@ public class MainActivity extends AppCompatActivity {
     } catch (Exception e) {
       tvStatus.setText("Erro servidor: " + e.getMessage());
     }
+  }
+
+  private void iniciarLeitor() {
+    new Thread(() -> {
+      try {
+        try { plugPag.abort(); } catch (Exception ignored) {}
+        PlugPagInitializationResult initRes = plugPag.initializeAndActivatePinpad(
+            new PlugPagActivationData("749879")
+        );
+        if (initRes.getResult() == PlugPag.RET_OK) {
+          mostrarTela("LEITOR PRONTO!\n\nAGUARDANDO VENDA NO CAIXA...", null);
+        } else {
+          mostrarTela("AVISO: " + initRes.getErrorMessage() + "\n\nAGUARDANDO VENDA...", null);
+        }
+      } catch (Exception e) {
+        mostrarTela("AGUARDANDO VENDA NO CAIXA...", null);
+      }
+    }).start();
   }
 
   private void mostrarTela(String texto, Bitmap qr) {
@@ -163,7 +248,7 @@ public class MainActivity extends AppCompatActivity {
           int type = PlugPag.TYPE_CREDITO;
           if (m.contains("PIX")) {
             type = PlugPag.TYPE_PIX;
-            mostrarTela("GERANDO PIX...\n" + valorStr, null);
+            mostrarTela("PAGAMENTO VIA PIX\n" + valorStr + "\n\nAGUARDANDO PAGAMENTO...", null);
           } else if (m.contains("DEB")) {
             type = PlugPag.TYPE_DEBITO;
             mostrarTela("DÉBITO  •  " + valorStr + "\n\nAPROXIME OU INSIRA O CARTÃO", null);
@@ -174,21 +259,3 @@ public class MainActivity extends AppCompatActivity {
           PlugPagPaymentData data = new PlugPagPaymentData(
               type, amount, PlugPag.INSTALLMENT_TYPE_A_VISTA, 1, ref, true, false, false
           );
-          PlugPagTransactionResult res = plugPag.doPayment(data);
-
-          if (res.getResult() == PlugPag.RET_OK) {
-            mostrarTela("PAGAMENTO APROVADO!\n" + valorStr + "\n\nAGUARDANDO PRÓXIMA VENDA...", null);
-            return cors(newFixedLengthResponse(Response.Status.OK, "application/json", "{\"status\":\"PAID\",\"success\":true}"));
-          } else {
-            mostrarTela("NÃO CONCLUÍDO:\n" + res.getMessage() + "\n\nAGUARDANDO VENDA...", null);
-            return cors(newFixedLengthResponse(Response.Status.OK, "application/json", "{\"status\":\"ERROR\",\"message\":\"" + res.getMessage() + "\"}"));
-          }
-        } catch (Exception e) {
-          mostrarTela("FALHA: " + e.getMessage(), null);
-          return cors(newFixedLengthResponse(Response.Status.OK, "application/json", "{\"status\":\"ERROR\",\"message\":\"" + e.getMessage() + "\"}"));
-        }
-      }
-      return cors(newFixedLengthResponse(Response.Status.NOT_FOUND, "text/plain", "Not found"));
-    }
-  }
-}
