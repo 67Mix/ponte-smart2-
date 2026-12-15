@@ -1,3 +1,4 @@
+
 package com.mix67.pontesmart2;
 
 import android.net.wifi.WifiManager;
@@ -17,25 +18,30 @@ import java.util.Map;
 public class MainActivity extends AppCompatActivity {
   private PlugPag plugPag;
   private BridgeServer server;
+  private TextView tv;
 
   @Override
   protected void onCreate(Bundle s) {
     super.onCreate(s);
     getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-    TextView tv = new TextView(this);
-    tv.setTextSize(20);
-    tv.setPadding(40, 60, 40, 40);
+    tv = new TextView(this);
+    tv.setTextSize(18);
+    tv.setPadding(36, 50, 36, 36);
     WifiManager wm = (WifiManager) getApplicationContext().getSystemService(WIFI_SERVICE);
     String ip = Formatter.formatIpAddress(wm.getConnectionInfo().getIpAddress());
-    tv.setText("PONTE 67MIX ATIVA!\n\nDigite no 67Mix:\nhttp://" + ip + ":8766\n\nDeixe esta tela aberta.");
+    tv.setText("PONTE 67MIX ATIVA!\n\nDigite no 67Mix:\nhttp://" + ip + ":8766\n\nAguardando venda...");
     setContentView(tv);
     plugPag = new PlugPag(getApplicationContext());
     try {
       server = new BridgeServer();
       server.start();
     } catch (Exception e) {
-      tv.append("\nErro: " + e.getMessage());
+      tv.append("\nErro servidor: " + e.getMessage());
     }
+  }
+
+  private void logTela(String msg) {
+    runOnUiThread(() -> tv.append("\n" + msg));
   }
 
   @Override
@@ -69,11 +75,14 @@ public class MainActivity extends AppCompatActivity {
         try {
           Map<String, String> files = new HashMap<>();
           session.parseBody(files);
-          JSONObject json = new JSONObject(files.get("postData"));
+          String body = files.get("postData");
+          JSONObject json = new JSONObject(body);
           int amount = json.getInt("amount");
           String m = json.optString("method", "CREDITO").toUpperCase();
           String ref = json.optString("reference", "67MIX").replaceAll("[^a-zA-Z0-9]", "");
           if (ref.length() > 10) ref = ref.substring(0, 10);
+
+          logTela("Recebido: " + m + " R$ " + (amount / 100.0));
 
           int type = PlugPag.TYPE_CREDITO;
           if (m.contains("PIX")) type = PlugPag.TYPE_PIX;
@@ -83,13 +92,16 @@ public class MainActivity extends AppCompatActivity {
               type, amount, PlugPag.INSTALLMENT_TYPE_A_VISTA, 1, ref, true, false, false
           );
           PlugPagTransactionResult res = plugPag.doPayment(data);
+          logTela("Retorno PagBank: " + res.getResult() + " - " + res.getMessage());
+
           if (res.getResult() == PlugPag.RET_OK) {
-            return cors(newFixedLengthResponse(Response.Status.OK, "application/json", "{\"status\":\"APPROVED\"}"));
+            return cors(newFixedLengthResponse(Response.Status.OK, "application/json", "{\"status\":\"PAID\",\"success\":true}"));
           } else {
-            return cors(newFixedLengthResponse(Response.Status.BAD_REQUEST, "application/json", "{\"status\":\"ERROR\",\"message\":\"" + res.getMessage() + "\"}"));
+            return cors(newFixedLengthResponse(Response.Status.OK, "application/json", "{\"status\":\"ERROR\",\"message\":\"" + res.getMessage() + "\"}"));
           }
         } catch (Exception e) {
-          return cors(newFixedLengthResponse(Response.Status.INTERNAL_ERROR, "application/json", "{\"status\":\"ERROR\",\"message\":\"" + e.getMessage() + "\"}"));
+          logTela("Falha: " + e.getMessage());
+          return cors(newFixedLengthResponse(Response.Status.OK, "application/json", "{\"status\":\"ERROR\",\"message\":\"" + e.getMessage() + "\"}"));
         }
       }
       return cors(newFixedLengthResponse(Response.Status.NOT_FOUND, "text/plain", "Not found"));
