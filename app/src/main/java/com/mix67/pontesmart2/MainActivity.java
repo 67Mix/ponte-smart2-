@@ -7,7 +7,10 @@ import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.net.wifi.WifiManager;
 import android.os.Bundle;
+import android.text.SpannableString;
+import android.text.Spanned;
 import android.text.format.Formatter;
+import android.text.style.ForegroundColorSpan;
 import android.view.Gravity;
 import android.view.View;
 import android.view.WindowManager;
@@ -56,23 +59,36 @@ public class MainActivity extends AppCompatActivity {
     root.setBackgroundColor(Color.parseColor("#090D16"));
     root.setPadding(28, 32, 28, 28);
 
-    ImageView ivLogo = new ImageView(this);
-    ivLogo.setImageResource(R.drawable.logo_67mix);
-    ivLogo.setScaleType(ImageView.ScaleType.FIT_CENTER);
-    LinearLayout.LayoutParams lpLogo = new LinearLayout.LayoutParams(
-        LinearLayout.LayoutParams.MATCH_PARENT, 150);
-    lpLogo.setMargins(0, 0, 0, 12);
-    ivLogo.setLayoutParams(lpLogo);
-    root.addView(ivLogo);
+    // Logo estilizada 67Mix
+    TextView tvLogo = new TextView(this);
+    SpannableString logoSpan = new SpannableString("67Mix 🛒");
+    logoSpan.setSpan(new ForegroundColorSpan(Color.parseColor("#EF4444")), 0, 2, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+    logoSpan.setSpan(new ForegroundColorSpan(Color.parseColor("#FACC15")), 2, 5, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+    tvLogo.setText(logoSpan);
+    tvLogo.setTextSize(42);
+    tvLogo.setTypeface(null, Typeface.BOLD_ITALIC);
+    tvLogo.setGravity(Gravity.CENTER);
+    root.addView(tvLogo);
 
+    TextView tvSub = new TextView(this);
+    tvSub.setText("Seu mercado pertinho de Você");
+    tvSub.setTextColor(Color.WHITE);
+    tvSub.setTextSize(14);
+    tvSub.setTypeface(null, Typeface.ITALIC);
+    tvSub.setGravity(Gravity.CENTER);
+    tvSub.setPadding(0, 0, 0, 12);
+    root.addView(tvSub);
+
+    // Linha Verde Lunar
     View linhaLunar = new View(this);
     linhaLunar.setBackgroundColor(Color.parseColor("#4ADE80"));
     LinearLayout.LayoutParams lpLinha = new LinearLayout.LayoutParams(
         LinearLayout.LayoutParams.MATCH_PARENT, 4);
-    lpLinha.setMargins(16, 0, 16, 16);
+    lpLinha.setMargins(16, 0, 16, 14);
     linhaLunar.setLayoutParams(lpLinha);
     root.addView(linhaLunar);
 
+    // Endereco IP
     WifiManager wm = (WifiManager) getApplicationContext().getSystemService(WIFI_SERVICE);
     String ip = Formatter.formatIpAddress(wm.getConnectionInfo().getIpAddress());
 
@@ -84,14 +100,15 @@ public class MainActivity extends AppCompatActivity {
     tvInfo.setGravity(Gravity.CENTER);
     root.addView(tvInfo);
 
+    // Card principal
     LinearLayout cardStatus = new LinearLayout(this);
     cardStatus.setOrientation(LinearLayout.VERTICAL);
     cardStatus.setGravity(Gravity.CENTER);
     cardStatus.setBackground(criarCard("#111827", "#4ADE80", 24));
-    cardStatus.setPadding(24, 36, 24, 36);
+    cardStatus.setPadding(24, 32, 24, 32);
     LinearLayout.LayoutParams lpCard = new LinearLayout.LayoutParams(
         LinearLayout.LayoutParams.MATCH_PARENT, 0, 1.0f);
-    lpCard.setMargins(0, 20, 0, 20);
+    lpCard.setMargins(0, 18, 0, 18);
     cardStatus.setLayoutParams(lpCard);
 
     tvStatus = new TextView(this);
@@ -111,6 +128,7 @@ public class MainActivity extends AppCompatActivity {
 
     root.addView(cardStatus);
 
+    // Botao Cancelar
     Button btnCancelar = new Button(this);
     btnCancelar.setText("✖   CANCELAR COBRANÇA");
     btnCancelar.setTextColor(Color.WHITE);
@@ -131,6 +149,7 @@ public class MainActivity extends AppCompatActivity {
     });
     root.addView(btnCancelar);
 
+    // Botao Destravar
     Button btnReiniciar = new Button(this);
     btnReiniciar.setText("↻   DESTRAVAR / LIMPAR TELA");
     btnReiniciar.setTextColor(Color.parseColor("#E2E8F0"));
@@ -225,6 +244,18 @@ public class MainActivity extends AppCompatActivity {
       return r;
     }
 
+    private String respJson(String status, String msg) {
+      try {
+        JSONObject o = new JSONObject();
+        o.put("status", status);
+        o.put("success", "PAID".equals(status));
+        if (msg != null) o.put("message", msg);
+        return o.toString();
+      } catch (Exception e) {
+        return "{}";
+      }
+    }
+
     @Override
     public Response serve(IHTTPSession session) {
       if (Method.OPTIONS.equals(session.getMethod())) {
@@ -232,30 +263,10 @@ public class MainActivity extends AppCompatActivity {
       }
       String uri = session.getUri();
       if ("/status".equals(uri)) {
-        return cors(newFixedLengthResponse(Response.Status.OK, "application/json", "{\"status\":\"ok\"}"));
+        return cors(newFixedLengthResponse(Response.Status.OK, "application/json", respJson("ok", null)));
       }
       if ("/pay".equals(uri) && Method.POST.equals(session.getMethod())) {
         try {
           Map<String, String> files = new HashMap<>();
           session.parseBody(files);
           JSONObject json = new JSONObject(files.get("postData"));
-          int amount = json.getInt("amount");
-          String m = json.optString("method", "CREDITO").toUpperCase();
-          String ref = json.optString("reference", "67MIX").replaceAll("[^a-zA-Z0-9]", "");
-          if (ref.length() > 10) ref = ref.substring(0, 10);
-
-          String valorStr = String.format("R$ %.2f", amount / 100.0).replace('.', ',');
-          int type = PlugPag.TYPE_CREDITO;
-          if (m.contains("PIX")) {
-            type = PlugPag.TYPE_PIX;
-            mostrarTela("PAGAMENTO VIA PIX\n" + valorStr + "\n\nAGUARDANDO PAGAMENTO...", null);
-          } else if (m.contains("DEB")) {
-            type = PlugPag.TYPE_DEBITO;
-            mostrarTela("DÉBITO  •  " + valorStr + "\n\nAPROXIME OU INSIRA O CARTÃO", null);
-          } else {
-            mostrarTela("CRÉDITO  •  " + valorStr + "\n\nAPROXIME OU INSIRA O CARTÃO", null);
-          }
-
-          PlugPagPaymentData data = new PlugPagPaymentData(
-              type, amount, PlugPag.INSTALLMENT_TYPE_A_VISTA, 1, ref, true, false, false
-          );
